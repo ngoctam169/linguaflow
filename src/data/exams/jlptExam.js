@@ -1,4 +1,13 @@
-import { isCorrectAnswer, hasAnswer } from '../../components/common/QuizQuestion'
+import { isCorrectAnswer, hasAnswer } from '../../utils/quizGrading.js'
+import { createExamRandom, shuffleQuestionOptions, shuffled } from './examRandom.js'
+
+const seededShuffleRandom = (initial) => {
+  let seed = initial >>> 0
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
 
 export const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1']
 export const JLPT_PASS_MARKS = {
@@ -224,7 +233,7 @@ const jlptReadingCore = [
     part: 6,
     type: '情報検索 · Đọc hiểu lịch khám phòng khám',
     passageTitle: 'みどり内科クリニック診療時間',
-    passage: '【午前】9:00〜12:30（月・火・水・금・土）\n【午後】15:00〜18:30（月・火・水・金）\n※木曜日・日曜日・祝日は休診です。土曜日は午前のみの診療となります。初診の方は診療終了の30分前までに受付をお済ませください。',
+    passage: '【午前】9:00〜12:30（月・火・水・金・土）\n【午後】15:00〜18:30（月・火・水・金）\n※木曜日・日曜日・祝日は休診です。土曜日は午前のみの診療となります。初診の方は診療終了の30分前までに受付をお済ませください。',
     question: '初めてこのクリニックに行く人が、土曜日に診察を受けたい場合、いつまでに受付をしなければならないか。',
     options: [
       '土曜日の午前12時00分まで',
@@ -347,38 +356,42 @@ const jlptListeningCore = [
   },
 ]
 
-export function buildJlptExamSections(level = 'N3') {
+function prepareSectionQuestions(items, prefix, level, random) {
+  const parts = [...new Set(items.map((item) => item.part))].sort((a, b) => a - b)
+  const ordered = parts.flatMap((part) => shuffled(items.filter((item) => item.part === part), random))
+  return ordered.map((q, i) =>
+    shuffleQuestionOptions(
+      {
+        ...q,
+        sourceId: `${prefix}-${items.indexOf(q) + 1}`,
+        id: `${prefix}-${level}-${i + 1}`,
+        languageId: 'japanese',
+      },
+      random,
+    ),
+  )
+}
+
+export function buildJlptExamSections(level = 'N3', random = createExamRandom()) {
   const validLevel = JLPT_LEVELS.includes(level) ? level : 'N3'
   return [
     {
       id: 'knowledge',
       label: '言語知識（文字・語彙・文法）',
       duration: 25 * 60,
-      questions: jlptKnowledgeCore.map((q, i) => ({
-        ...q,
-        id: `jlpt-${validLevel}-k-${i + 1}`,
-        languageId: 'japanese',
-      })),
+      questions: prepareSectionQuestions(jlptKnowledgeCore, 'jlpt-k', validLevel, random),
     },
     {
       id: 'reading',
       label: '読解 · Đọc hiểu',
       duration: 25 * 60,
-      questions: jlptReadingCore.map((q, i) => ({
-        ...q,
-        id: `jlpt-${validLevel}-r-${i + 1}`,
-        languageId: 'japanese',
-      })),
+      questions: prepareSectionQuestions(jlptReadingCore, 'jlpt-r', validLevel, random),
     },
     {
       id: 'listening',
       label: '聴解 · Nghe hiểu',
       duration: 20 * 60,
-      questions: jlptListeningCore.map((q, i) => ({
-        ...q,
-        id: `jlpt-${validLevel}-l-${i + 1}`,
-        languageId: 'japanese',
-      })),
+      questions: prepareSectionQuestions(jlptListeningCore, 'jlpt-l', validLevel, random),
     },
   ]
 }
@@ -443,5 +456,10 @@ export function buildJlptResult({ answers = {}, sections = [], elapsed = {} }, l
   }
 }
 
-export const jlptKnowledgePractice = jlptKnowledgeCore.map((q, idx) => ({ ...q, id: `jlpt-prac-k-${idx + 1}`, languageId: 'japanese' }))
-export const jlptReadingListeningPractice = [...jlptReadingCore, ...jlptListeningCore].map((q, idx) => ({ ...q, id: `jlpt-prac-rl-${idx + 1}`, languageId: 'japanese' }))
+const jlptPracticeRandom = seededShuffleRandom(20261210)
+export const jlptKnowledgePractice = jlptKnowledgeCore.map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `jlpt-prac-k-${idx + 1}`, languageId: 'japanese' }, jlptPracticeRandom),
+)
+export const jlptReadingListeningPractice = [...jlptReadingCore, ...jlptListeningCore].map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `jlpt-prac-rl-${idx + 1}`, languageId: 'japanese' }, jlptPracticeRandom),
+)

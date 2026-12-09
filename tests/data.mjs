@@ -14,6 +14,9 @@ import { toeicFullSections, toeicFullStats } from '../src/data/exams/toeicFull.j
 import { ieltsFullListening, ieltsFullReading, ieltsFullSections, ieltsAcademicWritingTasks } from '../src/data/exams/ieltsFull.js'
 import { buildToeicExamSections } from '../src/data/exams/toeicAdvanced.js'
 import { buildIeltsExamSections, buildIeltsWritingTasks } from '../src/data/exams/ieltsAdvanced.js'
+import { HSK_LEVELS, buildHskExamSections, buildHskResult, hskListeningPractice, hskReadingWritingPractice } from '../src/data/exams/hskExam.js'
+import { JLPT_LEVELS, buildJlptExamSections, buildJlptResult, jlptKnowledgePractice, jlptReadingListeningPractice } from '../src/data/exams/jlptExam.js'
+import { TOPIK_LEVELS, buildTopikExamSections, buildTopikResult, topikListeningPractice, topikReadingWritingPractice } from '../src/data/exams/topikExam.js'
 import { buildVocabularyPractice, checkVocabularyAnswer } from '../src/utils/vocabularyPractice.js'
 import { isWeakVocabulary, nextSchedule, vocabularyStatus, wordKey } from '../src/utils/srs.js'
 import { allVocabulary, getRandomVocabulary, getReviewVocabulary, getVocabularyByLanguage, getVocabularyByLevel, getVocabularyByTopic, normalizePersonalWord, searchVocabulary, vocabularyForState } from '../src/services/vocabularyService.js'
@@ -95,6 +98,65 @@ const writingA = buildIeltsWritingTasks(seededRandom(505))
 const writingB = buildIeltsWritingTasks(seededRandom(606))
 assert(writingA.length === 2 && writingA[0].minWords === 150 && writingA[1].minWords === 250, 'Random IELTS Writing must keep Task 1 and Task 2 requirements')
 assert(writingA.map((item)=>item.prompt).join('|') !== writingB.map((item)=>item.prompt).join('|'), 'IELTS Writing generator must rotate prompts')
+
+const assertLanguageExamSuite = (name, sectionsA, sectionsB, practiceBanks) => {
+  const qsA = sectionsA.flatMap((section) => section.questions)
+  const qsB = sectionsB.flatMap((section) => section.questions)
+  assert(qsA.length >= 20, `${name} must contain at least 20 questions`)
+  assert(new Set(qsA.map((q) => q.id)).size === qsA.length, `${name} contains duplicate question ids`)
+  for (const q of qsA) {
+    assert(Array.isArray(q.options) && q.options.length === 4, `${name} ${q.id} must have 4 options`)
+    assert(Number.isInteger(q.answer) && q.answer >= 0 && q.answer < q.options.length, `${name} ${q.id} has invalid answer index`)
+    assert(new Set(q.options).size === q.options.length, `${name} ${q.id} has duplicate options`)
+    assert(q.explanation && !/(?:Đáp án (?:chuẩn|đúng) là|nên chọn)\s+[A-D]\b/i.test(q.explanation), `${name} ${q.id} hardcodes an option letter in its explanation`)
+  }
+  const answerPositionsA = new Set(qsA.map((q) => q.answer))
+  assert(answerPositionsA.size >= 3, `${name} shuffled answers are overly concentrated: ${[...answerPositionsA].join(',')}`)
+  const layoutSig = (qs) => qs.map((q) => `${q.sourceId}:${q.answer}:${q.options.join('|')}`).join(';;')
+  assert(layoutSig(qsA) !== layoutSig(qsB), `${name} generator must produce varied option/question shuffles across seeds`)
+  for (const bank of practiceBanks) {
+    assert(new Set(bank.map((q) => q.answer)).size >= 3, `${name} practice bank must distribute answer indices across choices`)
+  }
+}
+
+for (const level of HSK_LEVELS) {
+  const s = buildHskExamSections(level, seededRandom(111))
+  assert(s.length === (['HSK 1', 'HSK 2'].includes(level) ? 2 : 3), `${level} section count is incorrect`)
+}
+const hskA = buildHskExamSections('HSK 4', seededRandom(1101))
+const hskB = buildHskExamSections('HSK 4', seededRandom(2202))
+assertLanguageExamSuite('HSK', hskA, hskB, [hskListeningPractice, hskReadingWritingPractice])
+const hskPerfect = buildHskResult({ sections: hskA, answers: Object.fromEntries(hskA.flatMap((s) => s.questions).map((q) => [q.id, q.answer])) }, 'HSK 4')
+assert(hskPerfect.score === 300 && hskPerfect.passed === true && hskPerfect.accuracy === 100, 'HSK perfect score calculation failed')
+
+for (const level of JLPT_LEVELS) {
+  const s = buildJlptExamSections(level, seededRandom(222))
+  assert(s.length === 3, `JLPT ${level} must have 3 sections`)
+}
+const jlptA = buildJlptExamSections('N3', seededRandom(3303))
+const jlptB = buildJlptExamSections('N3', seededRandom(4404))
+assertLanguageExamSuite('JLPT', jlptA, jlptB, [jlptKnowledgePractice, jlptReadingListeningPractice])
+for (const q of jlptA.flatMap((s) => s.questions)) {
+  const japaneseText = [q.passage, q.question, q.audio, ...(q.options || [])].filter(Boolean).join('\n')
+  assert(!/[\uAC00-\uD7A3]/.test(japaneseText), `JLPT ${q.id} contains stray Korean Hangul character`)
+}
+const jlptPerfect = buildJlptResult({ sections: jlptA, answers: Object.fromEntries(jlptA.flatMap((s) => s.questions).map((q) => [q.id, q.answer])) }, 'N3')
+assert(jlptPerfect.score === 180 && jlptPerfect.passed === true && jlptPerfect.allSectionsPassed === true, 'JLPT perfect score calculation failed')
+const jlptSectionFailAnswers = Object.fromEntries(
+  jlptA.flatMap((s) => s.questions.map((q) => [q.id, s.id === 'listening' ? (q.answer + 1) % 4 : q.answer])),
+)
+const jlptSectionFail = buildJlptResult({ sections: jlptA, answers: jlptSectionFailAnswers }, 'N3')
+assert(jlptSectionFail.score === 120 && jlptSectionFail.allSectionsPassed === false && jlptSectionFail.passed === false, 'JLPT section-minimum fail rule did not trigger')
+
+for (const level of TOPIK_LEVELS) {
+  const s = buildTopikExamSections(level, seededRandom(333))
+  assert(s.length === (['TOPIK 1', 'TOPIK 2'].includes(level) ? 2 : 3), `${level} section count is incorrect`)
+}
+const topikA = buildTopikExamSections('TOPIK 4', seededRandom(5505))
+const topikB = buildTopikExamSections('TOPIK 4', seededRandom(6606))
+assertLanguageExamSuite('TOPIK', topikA, topikB, [topikListeningPractice, topikReadingWritingPractice])
+const topikPerfect = buildTopikResult({ sections: topikA, answers: Object.fromEntries(topikA.flatMap((s) => s.questions).map((q) => [q.id, q.answer])) }, 'TOPIK 4')
+assert(topikPerfect.score === 300 && topikPerfect.passed === true && topikPerfect.achievedGrade.includes('6급'), 'TOPIK perfect score calculation failed')
 
 
 for (const languageId of ['english','chinese','japanese','korean']) {

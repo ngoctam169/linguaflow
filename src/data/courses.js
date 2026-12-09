@@ -371,7 +371,7 @@ function makeListening(audio, words, topic, lessonNumber) {
     type,
     audio,
     prompt: type === 'Conversation Listening' ? 'Người nói đang tập trung vào chủ đề nào?' : type === 'Listen & Answer' ? 'Ý chính của câu vừa nghe là gì?' : 'Chọn chủ đề phù hợp nhất với câu bạn nghe.',
-    options: [topic, words[0][3], words[1][3]],
+    options: uniqueOptionValues(topic, [words[0][3], words[1][3], words[2]?.[3]], 'Chủ đề khác'),
     answer: 0,
     explanation: `Câu bạn vừa nghe: “${audio}”`,
   }

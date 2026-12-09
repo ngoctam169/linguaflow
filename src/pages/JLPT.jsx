@@ -1,5 +1,5 @@
 import { Award, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Headphones, History, Languages, RotateCcw, Target } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AudioPlayer from '../components/common/AudioPlayer'
 import ProgressBar from '../components/common/ProgressBar'
 import QuizQuestion from '../components/common/QuizQuestion'
@@ -140,7 +140,7 @@ function JLPTOverview({ examLevel, passMark, latest, onOpen }) {
 
 function JLPTFullTest({ examLevel, onHistory }) {
   const { saveExamResult, addMistakes } = useApp()
-  const sections = buildJlptExamSections(examLevel)
+  const sections = useMemo(() => buildJlptExamSections(examLevel), [examLevel])
   return (
     <SectionedExamRunner
       title={`Kỳ thi JLPT Thực chiến · ${examLevel} (日本語能力試験)`}

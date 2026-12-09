@@ -1,4 +1,13 @@
-import { isCorrectAnswer, hasAnswer } from '../../components/common/QuizQuestion'
+import { isCorrectAnswer, hasAnswer } from '../../utils/quizGrading.js'
+import { createExamRandom, shuffleQuestionOptions, shuffled } from './examRandom.js'
+
+const seededShuffleRandom = (initial) => {
+  let seed = initial >>> 0
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
 
 export const HSK_LEVELS = ['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6']
 
@@ -10,7 +19,7 @@ const hskListeningCore = [
     question: '地铁站在什么地方？ (Ga tàu điện ngầm ở đâu?)',
     options: ['超市旁边 (Cạnh siêu thị)', '医院后面 (Sau bệnh viện)', '学校里面 (Trong trường học)', '银行对面 (Đối diện ngân hàng)'],
     answer: 0,
-    explanation: 'Trong đoạn hội thoại: “一直往前走，在超市旁边” (Đi thẳng về phía trước, ở ngay cạnh siêu thị). Đáp án chuẩn là A.',
+    explanation: 'Trong đoạn hội thoại: “一直往前走，在超市旁边” (Đi thẳng về phía trước, ở ngay cạnh siêu thị). Đáp án chuẩn là “超市旁边 (Cạnh siêu thị)”.',
   },
   {
     part: 1,
@@ -19,7 +28,7 @@ const hskListeningCore = [
     question: '今天的天气怎么样？ (Thời tiết hôm nay thế nào?)',
     options: ['非常热 (Rất nóng)', '很冷 (Rất lạnh)', '下大雨 (Mưa to)', '刮大风 (Gió lớn)'],
     answer: 1,
-    explanation: 'Người nam nói “今天天气真冷，你穿得太少了” (Hôm nay thời tiết lạnh thật, bạn mặc ít quá). Đáp án đúng là B.',
+    explanation: 'Người nam nói “今天天气真冷，你穿得太少了” (Hôm nay thời tiết lạnh thật, bạn mặc ít quá). Đáp án chuẩn là “很冷 (Rất lạnh)”.',
   },
   {
     part: 1,
@@ -28,7 +37,7 @@ const hskListeningCore = [
     question: '他们明天怎么去机场？ (Ngày mai họ đi ra sân bay bằng gì?)',
     options: ['坐公共汽车 (Xe buýt)', '坐出租车 (Taxi)', '坐地铁 (Tàu điện ngầm)', '自己开车 (Tự lái xe)'],
     answer: 1,
-    explanation: 'Người nam trả lời “我已经叫好出租车了” (Tôi đã đặt xong taxi rồi). Đáp án đúng là B.',
+    explanation: 'Người nam trả lời “我已经叫好出租车了” (Tôi đã đặt xong taxi rồi). Đáp án chuẩn là “坐出租车 (Taxi)”.',
   },
   {
     part: 2,
@@ -64,7 +73,7 @@ const hskListeningCore = [
     question: '女的来上海多长时间了？ (Người nữ đã đến Thượng Hải bao lâu?)',
     options: ['三年 (3 năm)', '八个月 (8 tháng)', '半年 (Nửa năm)', '两年半 (2 năm rưỡi)'],
     answer: 1,
-    explanation: 'Bẫy thường gặp trong HSK: “学了三年中文” (học tiếng Trung 3 năm), nhưng “刚来上海八个月” (mới đến Thượng Hải 8 tháng). Câu hỏi hỏi thời gian đến Thượng Hải nên chọn B.',
+    explanation: 'Bẫy thường gặp trong HSK: “学了三年中文” (học tiếng Trung 3 năm), nhưng “刚来上海八个月” (mới đến Thượng Hải 8 tháng). Câu hỏi hỏi thời gian đến Thượng Hải nên đáp án đúng là “八个月 (8 tháng)”.',
   },
   {
     part: 3,
@@ -351,23 +360,28 @@ const hskWritingCore = [
   },
 ]
 
-export function buildHskExamSections(level = 'HSK 3') {
-  const hasWriting = !['HSK 1', 'HSK 2'].includes(level)
-  const listeningQuestions = hskListeningCore.map((item, idx) => ({
-    ...item,
-    id: `hsk-${level}-l-${idx + 1}`,
-    languageId: 'chinese',
-  }))
-  const readingQuestions = hskReadingCore.map((item, idx) => ({
-    ...item,
-    id: `hsk-${level}-r-${idx + 1}`,
-    languageId: 'chinese',
-  }))
-  const writingQuestions = hskWritingCore.map((item, idx) => ({
-    ...item,
-    id: `hsk-${level}-w-${idx + 1}`,
-    languageId: 'chinese',
-  }))
+function prepareSectionQuestions(items, prefix, level, random) {
+  const parts = [...new Set(items.map((item) => item.part))].sort((a, b) => a - b)
+  const ordered = parts.flatMap((part) => shuffled(items.filter((item) => item.part === part), random))
+  return ordered.map((item, idx) =>
+    shuffleQuestionOptions(
+      {
+        ...item,
+        sourceId: `${prefix}-${items.indexOf(item) + 1}`,
+        id: `${prefix}-${level}-${idx + 1}`,
+        languageId: 'chinese',
+      },
+      random,
+    ),
+  )
+}
+
+export function buildHskExamSections(level = 'HSK 3', random = createExamRandom()) {
+  const validLevel = HSK_LEVELS.includes(level) ? level : 'HSK 3'
+  const hasWriting = !['HSK 1', 'HSK 2'].includes(validLevel)
+  const listeningQuestions = prepareSectionQuestions(hskListeningCore, 'hsk-l', validLevel, random)
+  const readingQuestions = prepareSectionQuestions(hskReadingCore, 'hsk-r', validLevel, random)
+  const writingQuestions = prepareSectionQuestions(hskWritingCore, 'hsk-w', validLevel, random)
 
   const sections = [
     {
@@ -450,5 +464,10 @@ export function buildHskResult({ answers = {}, sections = [], elapsed = {} }, le
   }
 }
 
-export const hskListeningPractice = hskListeningCore.map((q, idx) => ({ ...q, id: `hsk-prac-l-${idx + 1}`, languageId: 'chinese' }))
-export const hskReadingWritingPractice = [...hskReadingCore, ...hskWritingCore].map((q, idx) => ({ ...q, id: `hsk-prac-rw-${idx + 1}`, languageId: 'chinese' }))
+const hskPracticeRandom = seededShuffleRandom(20261209)
+export const hskListeningPractice = hskListeningCore.map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `hsk-prac-l-${idx + 1}`, languageId: 'chinese' }, hskPracticeRandom),
+)
+export const hskReadingWritingPractice = [...hskReadingCore, ...hskWritingCore].map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `hsk-prac-rw-${idx + 1}`, languageId: 'chinese' }, hskPracticeRandom),
+)

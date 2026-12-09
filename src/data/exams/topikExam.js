@@ -1,4 +1,13 @@
-import { isCorrectAnswer, hasAnswer } from '../../components/common/QuizQuestion'
+import { isCorrectAnswer, hasAnswer } from '../../utils/quizGrading.js'
+import { createExamRandom, shuffleQuestionOptions, shuffled } from './examRandom.js'
+
+const seededShuffleRandom = (initial) => {
+  let seed = initial >>> 0
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
 
 export const TOPIK_LEVELS = ['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6']
 
@@ -291,18 +300,31 @@ const topikWritingCore = [
   },
 ]
 
-export function buildTopikExamSections(level = 'TOPIK 2') {
-  const isTopik2 = ['TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'].includes(level)
+function prepareSectionQuestions(items, prefix, level, random) {
+  const parts = [...new Set(items.map((item) => item.part))].sort((a, b) => a - b)
+  const ordered = parts.flatMap((part) => shuffled(items.filter((item) => item.part === part), random))
+  return ordered.map((q, i) =>
+    shuffleQuestionOptions(
+      {
+        ...q,
+        sourceId: `${prefix}-${items.indexOf(q) + 1}`,
+        id: `${prefix}-${level}-${i + 1}`,
+        languageId: 'korean',
+      },
+      random,
+    ),
+  )
+}
+
+export function buildTopikExamSections(level = 'TOPIK 2', random = createExamRandom()) {
+  const validLevel = TOPIK_LEVELS.includes(level) ? level : 'TOPIK 2'
+  const isTopik2 = ['TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'].includes(validLevel)
   const sections = [
     {
       id: 'listening',
       label: '듣기 · Nghe hiểu',
       duration: 20 * 60,
-      questions: topikListeningCore.map((q, i) => ({
-        ...q,
-        id: `topik-${level}-l-${i + 1}`,
-        languageId: 'korean',
-      })),
+      questions: prepareSectionQuestions(topikListeningCore, 'topik-l', validLevel, random),
     },
   ]
 
@@ -311,11 +333,7 @@ export function buildTopikExamSections(level = 'TOPIK 2') {
       id: 'writing',
       label: '쓰기 · Viết & Điền khuyết (51–54)',
       duration: 20 * 60,
-      questions: topikWritingCore.map((q, i) => ({
-        ...q,
-        id: `topik-${level}-w-${i + 1}`,
-        languageId: 'korean',
-      })),
+      questions: prepareSectionQuestions(topikWritingCore, 'topik-w', validLevel, random),
     })
   }
 
@@ -323,11 +341,7 @@ export function buildTopikExamSections(level = 'TOPIK 2') {
     id: 'reading',
     label: '읽기 · Đọc hiểu',
     duration: 25 * 60,
-    questions: topikReadingCore.map((q, i) => ({
-      ...q,
-      id: `topik-${level}-r-${i + 1}`,
-      languageId: 'korean',
-    })),
+    questions: prepareSectionQuestions(topikReadingCore, 'topik-r', validLevel, random),
   })
 
   return sections
@@ -398,5 +412,10 @@ export function buildTopikResult({ answers = {}, sections = [], elapsed = {} }, 
   }
 }
 
-export const topikListeningPractice = topikListeningCore.map((q, idx) => ({ ...q, id: `topik-prac-l-${idx + 1}`, languageId: 'korean' }))
-export const topikReadingWritingPractice = [...topikReadingCore, ...topikWritingCore].map((q, idx) => ({ ...q, id: `topik-prac-rw-${idx + 1}`, languageId: 'korean' }))
+const topikPracticeRandom = seededShuffleRandom(20261211)
+export const topikListeningPractice = topikListeningCore.map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `topik-prac-l-${idx + 1}`, languageId: 'korean' }, topikPracticeRandom),
+)
+export const topikReadingWritingPractice = [...topikReadingCore, ...topikWritingCore].map((q, idx) =>
+  shuffleQuestionOptions({ ...q, id: `topik-prac-rw-${idx + 1}`, languageId: 'korean' }, topikPracticeRandom),
+)

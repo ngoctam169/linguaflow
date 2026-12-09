@@ -1,5 +1,5 @@
 import { Award, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Headphones, History, PenLine, RotateCcw, Target } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AudioPlayer from '../components/common/AudioPlayer'
 import ProgressBar from '../components/common/ProgressBar'
 import QuizQuestion from '../components/common/QuizQuestion'
@@ -146,7 +146,7 @@ function HSKOverview({ examLevel, hasWriting, latest, onOpen }) {
 
 function HSKFullTest({ examLevel, onHistory }) {
   const { saveExamResult, addMistakes } = useApp()
-  const sections = buildHskExamSections(examLevel)
+  const sections = useMemo(() => buildHskExamSections(examLevel), [examLevel])
   return (
     <SectionedExamRunner
       title={`Kỳ thi HSK Thực chiến · ${examLevel} (汉语水平考试)`}
