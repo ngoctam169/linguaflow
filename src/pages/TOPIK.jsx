@@ -1,5 +1,5 @@
 import { Award, BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Headphones, History, PenLine, RotateCcw, Target } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import AudioPlayer from '../components/common/AudioPlayer'
 import ProgressBar from '../components/common/ProgressBar'
 import QuizQuestion from '../components/common/QuizQuestion'
@@ -146,7 +146,7 @@ function TOPIKOverview({ examLevel, isTopik2, latest, onOpen }) {
 
 function TOPIKFullTest({ examLevel, onHistory }) {
   const { saveExamResult, addMistakes } = useApp()
-  const sections = buildTopikExamSections(examLevel)
+  const sections = useMemo(() => buildTopikExamSections(examLevel), [examLevel])
   return (
     <SectionedExamRunner
       title={`Kỳ thi TOPIK Thực chiến · ${examLevel} (한국어능력시험)`}

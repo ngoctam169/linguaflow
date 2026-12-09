@@ -109,7 +109,7 @@ export default function SectionedExamRunner({
     setResult(report)
     clearExamSession(sessionKey)
     trackEvent(analyticsExam === 'ielts' ? 'ielts_objective_completed' : `${analyticsExam}_submitted`, { exam_type:title, session_key:sessionKey, total_questions:totalQuestions, answered_questions:totalAnswered, timed_out:timedOut, score:report?.score ?? report?.estimatedScore ?? report?.totalScore })
-    onComplete?.(report, { answers, sections:examSections })
+    onComplete?.(report, { answers, sections:examSections, flagged })
   }
 
   const advanceSection = (timedOut = false) => {

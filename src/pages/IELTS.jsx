@@ -1,5 +1,6 @@
 import { BarChart3, BookOpen, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Headphones, Mic, PenLine, RotateCcw, Square, Target } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import ExamReviewInspector from '../components/exam/ExamReviewInspector'
 import SectionedExamRunner from '../components/exam/SectionedExamRunner'
 import AudioPlayer from '../components/common/AudioPlayer'
 import ExamTimer from '../components/common/ExamTimer'
@@ -92,6 +93,7 @@ function IELTSFullMock({ onSpeaking,onHistory }) {
   })
   const [phase,setPhase] = useState(savedFlow?.phase || 'objective')
   const [objective,setObjective] = useState(savedFlow?.objective || null)
+  const [objectiveAttempt,setObjectiveAttempt] = useState(null)
   const [finalResult,setFinalResult] = useState(null)
   const [writingTasks,setWritingTasks] = useState(() => savedFlow?.writingTasks || buildIeltsWritingTasks())
 
@@ -106,6 +108,7 @@ function IELTSFullMock({ onSpeaking,onHistory }) {
     clearLocal('nt_exam_session_v1:ielts-full')
     setPhase('objective')
     setObjective(null)
+    setObjectiveAttempt(null)
     setFinalResult(null)
     setWritingTasks(buildIeltsWritingTasks())
   }
@@ -126,22 +129,33 @@ function IELTSFullMock({ onSpeaking,onHistory }) {
     onComplete={(report, attempt) => {
       writeLocal(IELTS_FLOW_KEY, { phase:'objective-result', objective:report, writingTasks, savedAt:Date.now() })
       setObjective(report)
+      setObjectiveAttempt(attempt)
       addMistakes(buildExamMistakes('IELTS',attempt.sections,attempt.answers,'/ielts'))
       setPhase('objective-result')
     }}
     renderResult={() => null}
   />
 
-  if (phase === 'objective-result' && objective) return <section className="practice-result exam-result">
-    <CheckCircle2/>
-    <h2>Listening & Reading hoàn thành</h2>
-    <div className="result-breakdown">
-      <div><b>{objective.bands.Listening.toFixed(1)}</b><span>Listening band</span><small>{objective.listeningCorrect}/40 đúng</small></div>
-      <div><b>{objective.bands.Reading.toFixed(1)}</b><span>Reading band</span><small>{objective.readingCorrect}/40 đúng</small></div>
-      <div><b>{objective.unanswered}</b><span>Unanswered</span><small>câu bỏ trống</small></div>
-    </div>
-    <button className="btn large" onClick={() => setPhase('writing')}>Tiếp tục Writing · 60 phút <ChevronRight/></button>
-  </section>
+  if (phase === 'objective-result' && objective) return <div className="full-exam-completed-stack">
+    <section className="practice-result exam-result">
+      <CheckCircle2/>
+      <h2>Listening & Reading hoàn thành</h2>
+      <div className="result-breakdown">
+        <div><b>{objective.bands.Listening.toFixed(1)}</b><span>Listening band</span><small>{objective.listeningCorrect}/40 đúng</small></div>
+        <div><b>{objective.bands.Reading.toFixed(1)}</b><span>Reading band</span><small>{objective.readingCorrect}/40 đúng</small></div>
+        <div><b>{objective.unanswered}</b><span>Unanswered</span><small>câu bỏ trống</small></div>
+      </div>
+      <button className="btn large" onClick={() => setPhase('writing')}>Tiếp tục Writing · 60 phút <ChevronRight/></button>
+    </section>
+    {objectiveAttempt && (
+      <ExamReviewInspector
+        sections={objectiveAttempt.sections}
+        answers={objectiveAttempt.answers}
+        flagged={objectiveAttempt.flagged || {}}
+        languageId="english"
+      />
+    )}
+  </div>
 
   if (phase === 'writing' && objective) return <IELTSWritingExam objective={objective} tasks={writingTasks} persistKey={IELTS_WRITING_KEY} onComplete={(report) => {
     const merged={ ...objective,...report,type:'Academic Full Mock',bands:objective.bands,timeUsed:objective.timeUsed + report.writingTimeUsed }
@@ -157,24 +171,34 @@ function IELTSFullMock({ onSpeaking,onHistory }) {
     return <section className="practice-result exam-result"><p>Phiên Full Mock không còn hợp lệ.</p><button className="btn" onClick={reset}>Bắt đầu lại</button></section>
   }
 
-  return <section className="practice-result exam-result full-score-report">
-    <span>🏁</span>
-    <h2>IELTS Academic Mock hoàn thành</h2>
-    <div className="result-breakdown">
-      <div><b>{finalResult.bands.Listening.toFixed(1)}</b><span>Listening</span><small>{finalResult.listeningCorrect}/40</small></div>
-      <div><b>{finalResult.bands.Reading.toFixed(1)}</b><span>Reading</span><small>{finalResult.readingCorrect}/40</small></div>
-      <div><b>{finalResult.writingWords.task1}</b><span>Writing Task 1</span><small>từ · mục tiêu ≥150</small></div>
-      <div><b>{finalResult.writingWords.task2}</b><span>Writing Task 2</span><small>từ · mục tiêu ≥250</small></div>
-      <div><b>{Math.ceil(finalResult.timeUsed/60)}m</b><span>Time used</span><small>L + R + W</small></div>
-      <div><b>{finalResult.unanswered}</b><span>Unanswered</span><small>L + R</small></div>
-    </div>
-    <p>Listening/Reading là estimated band từ raw score. Writing chưa gán band tự động vì cần examiner đánh giá Task Achievement/Response, Coherence & Cohesion, Lexical Resource và Grammar.</p>
-    <div className="center-actions">
-      <button className="btn secondary" onClick={reset}><RotateCcw/> Thi lại</button>
-      <button className="btn secondary" onClick={onHistory}>Lịch sử</button>
-      <button className="btn" onClick={onSpeaking}>Tiếp tục Speaking 11–14 phút</button>
-    </div>
-  </section>
+  return <div className="full-exam-completed-stack">
+    <section className="practice-result exam-result full-score-report">
+      <span>🏁</span>
+      <h2>IELTS Academic Mock hoàn thành</h2>
+      <div className="result-breakdown">
+        <div><b>{finalResult.bands.Listening.toFixed(1)}</b><span>Listening</span><small>{finalResult.listeningCorrect}/40</small></div>
+        <div><b>{finalResult.bands.Reading.toFixed(1)}</b><span>Reading</span><small>{finalResult.readingCorrect}/40</small></div>
+        <div><b>{finalResult.writingWords.task1}</b><span>Writing Task 1</span><small>từ · mục tiêu ≥150</small></div>
+        <div><b>{finalResult.writingWords.task2}</b><span>Writing Task 2</span><small>từ · mục tiêu ≥250</small></div>
+        <div><b>{Math.ceil(finalResult.timeUsed/60)}m</b><span>Time used</span><small>L + R + W</small></div>
+        <div><b>{finalResult.unanswered}</b><span>Unanswered</span><small>L + R</small></div>
+      </div>
+      <p>Listening/Reading là estimated band từ raw score. Writing chưa gán band tự động vì cần examiner đánh giá Task Achievement/Response, Coherence & Cohesion, Lexical Resource và Grammar.</p>
+      <div className="center-actions">
+        <button className="btn secondary" onClick={reset}><RotateCcw/> Thi lại</button>
+        <button className="btn secondary" onClick={onHistory}>Lịch sử</button>
+        <button className="btn" onClick={onSpeaking}>Tiếp tục Speaking 11–14 phút</button>
+      </div>
+    </section>
+    {objectiveAttempt && (
+      <ExamReviewInspector
+        sections={objectiveAttempt.sections}
+        answers={objectiveAttempt.answers}
+        flagged={objectiveAttempt.flagged || {}}
+        languageId="english"
+      />
+    )}
+  </div>
 }
 
 function IELTSWritingExam({ objective,onComplete,tasks=ieltsAcademicWritingTasks,persistKey=null }) {
